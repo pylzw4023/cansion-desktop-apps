@@ -51,6 +51,12 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QProcess>
+#include <QFile>
+#include <QFileInfo>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QUrl>
 #include <QScreen>
 #include <algorithm>
 #include <functional>
@@ -330,6 +336,58 @@ bool CAscApplicationManagerWrapper::processCommonEvent(NSEditorApi::CAscCefMenuE
         } else
         if ( cmd.compare(L"provider:list") == 0 ) {
             CProviders::instance().init(QString::fromStdWString(pData->get_Param()));
+        } else
+        if ( cmd.compare(L"cansion:cloudsave") == 0 ) {
+            // CansionOffice: upload the current local file to the user's
+            // dufs cloud drive (WebDAV PUT). Destination is fixed here;
+            // credentials arrive from the editor page, where the user
+            // entered them once (never baked into the build).
+            const int sender_id = event->get_SenderId();
+            auto reply_result = [this, sender_id](bool ok, const QString& name, const QString& error, int status) {
+                QJsonObject obj{{"ok", ok}, {"name", name}, {"error", error}, {"status", status}};
+                sendCommandTo(GetViewById(sender_id), L"cansion:cloudsave:result",
+                              QString(QJsonDocument(obj).toJson(QJsonDocument::Compact)).toStdWString());
+            };
+            QJsonObject obj = QJsonDocument::fromJson(QString::fromStdWString(pData->get_Param()).toUtf8()).object();
+            const QString path = obj["path"].toString();
+            const QString user = obj["user"].toString();
+            const QString pass = obj["pass"].toString();
+            QString dir = obj["dir"].toString("/");
+            if ( !dir.startsWith('/') ) dir.prepend('/');
+            if ( !dir.endsWith('/') ) dir.append('/');
+            QFileInfo info(path);
+            if ( path.isEmpty() || !info.isFile() || user.isEmpty() || pass.isEmpty() || dir.contains("..") ) {
+                reply_result(false, info.fileName(), QStringLiteral("本地文件不存在或云盘账号未填写"), 0);
+                return true;
+            }
+            QFile file(path);
+            if ( !file.open(QIODevice::ReadOnly) ) {
+                reply_result(false, info.fileName(), QStringLiteral("无法读取本地文件（可能被占用）"), 0);
+                return true;
+            }
+            const QByteArray data = file.readAll();
+            file.close();
+            QUrl url(QStringLiteral("http://110.40.221.130:18080") + dir +
+                     QString::fromUtf8(QUrl::toPercentEncoding(info.fileName())));
+            QNetworkRequest req(url);
+            req.setRawHeader("Authorization", "Basic " + (user + ":" + pass).toUtf8().toBase64());
+            req.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
+            static QNetworkAccessManager * nam = new QNetworkAccessManager();
+            QNetworkReply * reply = nam->put(req, data);
+            const QString name = info.fileName();
+            QObject::connect(reply, &QNetworkReply::finished, this, [reply, reply_result, name]() {
+                const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                if ( status >= 200 && status < 300 )
+                    reply_result(true, name, QString(), status);
+                else
+                    reply_result(false, name,
+                                 status == 401 ? QStringLiteral("云盘账号或密码不对")
+                                 : status == 403 ? QStringLiteral("云盘拒绝写入（403），检查 dufs 是否开启 allow-upload")
+                                 : QStringLiteral("HTTP %1 %2").arg(status).arg(reply->errorString()),
+                                 status);
+                reply->deleteLater();
+            });
+            return true;
         } else
         if ( cmd.compare(L"auth:browser:open") == 0 || cmd.compare(L"auth:browser:store") == 0 ) {
             // only the start page may run the browser login: a cloud page
