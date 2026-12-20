@@ -1,0 +1,17 @@
+{
+    "provider": "cansion",
+    "name": "红果云盘",
+    "entryPage": "http://110.40.221.130:18080",
+    "startPage": "/",
+    "order": -1,
+    "icons": {
+        "themeLight": {
+            "connectionsList": "./assets/listicon.svg",
+            "buttonLogo": "./assets/buttonlogo.svg"
+        },
+        "themeDark": {
+            "connectionsList": "./assets/listicon_dark.svg",
+            "buttonLogo": "./assets/buttonlogo_dark.svg"
+        }
+    }
+}
