@@ -47,7 +47,7 @@
     window.relpath = !/mac os/i.test(navigator.userAgent) ? '.' : '..';
     window.config = { portals: {
         update: function() {
-            config.portals.checklist = utils.fn.sortProviders(sdk.externalClouds());
+            config.portals.checklist = utils.fn.sortProviders(sdk.externalClouds()).filter(i => i.provider == 'cansion'); // CansionOffice: only own cloud
 
             if ( config.portals.checklist ) {
                 let _providers = {};
