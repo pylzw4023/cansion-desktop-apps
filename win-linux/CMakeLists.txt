@@ -34,6 +34,8 @@ if(EO_BUILD_TESTS)
 endif()
 
 
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Network)
+
 if(UNIX)
     find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS DBus)
     add_definitions(-DLINUX -D_LINUX -D_WAYLAND)
@@ -279,6 +281,7 @@ function(desktopeditors_add_dependencies target scope)
         Qt${QT_VERSION_MAJOR}::Multimedia
         Qt${QT_VERSION_MAJOR}::MultimediaWidgets
         Qt${QT_VERSION_MAJOR}::OpenGLWidgets
+        Qt${QT_VERSION_MAJOR}::Network
         ${PLATFORM_LIBS}
         ${DBUS_LIBRARIES}
 
